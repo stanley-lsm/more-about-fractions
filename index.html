@@ -1,0 +1,403 @@
+import React, { useState, useEffect } from 'react';
+import { ChevronUp, ChevronDown, RotateCcw, Hash, ArrowRight, ArrowLeftRight, CheckCircle2, Eraser } from 'lucide-react';
+
+const App = () => {
+  // Mode State: 'm2i' (Mixed to Improper) or 'i2m' (Improper to Mixed)
+  const [mode, setMode] = useState('m2i');
+  
+  const [whole, setWhole] = useState(2);
+  const [numerator, setNumerator] = useState(5);
+  const [denominator, setDenominator] = useState(6);
+  
+  // Game States
+  const [activeStep, setActiveStep] = useState('calc'); 
+  const [activeBlank, setActiveBlank] = useState('v1'); // v1 = value 1, v2 = value 2
+  const [calcInputs, setCalcInputs] = useState({ v1: "", v2: "", n: "" });
+  
+  // Column Division States
+  const [divInputs, setDivInputs] = useState({ q: "", sub: "", r: "" }); 
+  const [divStepComplete, setDivStepComplete] = useState(false);
+  
+  // Final Mixed Number Inputs (for i2m mode)
+  const [finalMixedInputs, setFinalMixedInputs] = useState({ w: "", n: "", d: "" });
+  
+  const [finalInput, setFinalInput] = useState("");
+  const [showResult, setShowResult] = useState(false);
+  const [feedback, setFeedback] = useState(null);
+
+  const totalParts = (whole * denominator) + numerator;
+
+  const reset = () => {
+    setWhole(2);
+    setNumerator(5);
+    setDenominator(6);
+    resetStep();
+    setActiveStep('calc');
+    setShowResult(false);
+    setFeedback(null);
+  };
+
+  const resetStep = () => {
+    setCalcInputs({ v1: "", v2: "", n: "" });
+    setDivInputs({ q: "", sub: "", r: "" });
+    setFinalMixedInputs({ w: "", n: "", d: "" });
+    setDivStepComplete(false);
+    setFinalInput("");
+    setActiveBlank(mode === 'm2i' ? 'v1' : 'q');
+    setFeedback(null);
+    setShowResult(false);
+  };
+
+  useEffect(() => {
+    reset();
+  }, [mode]);
+
+  const handleNumberPress = (num) => {
+    if (showResult) return;
+
+    if (mode === 'm2i') {
+      if (activeStep === 'calc') {
+        const currentVal = calcInputs[activeBlank] + num;
+        setCalcInputs(prev => ({ ...prev, [activeBlank]: currentVal }));
+        const maxLen = Math.max(String(whole).length, String(denominator).length, String(numerator).length);
+        if (currentVal.length >= maxLen) {
+          if (activeBlank === 'v1') setActiveBlank('v2');
+          else if (activeBlank === 'v2') setActiveBlank('n');
+        }
+      } else {
+        setFinalInput(prev => prev + num);
+      }
+    } else {
+      // i2m Mode
+      if (!divStepComplete) {
+        const currentVal = divInputs[activeBlank] + num;
+        setDivInputs(prev => ({ ...prev, [activeBlank]: currentVal }));
+        if (activeBlank === 'q' && currentVal.length >= String(whole).length) setActiveBlank('sub');
+        else if (activeBlank === 'sub' && currentVal.length >= String(whole * denominator).length) setActiveBlank('r');
+      } else {
+        // Filling in the final mixed number blanks
+        const currentVal = finalMixedInputs[activeBlank] + num;
+        setFinalMixedInputs(prev => ({ ...prev, [activeBlank]: currentVal }));
+        if (activeBlank === 'w' && currentVal.length >= String(whole).length) setActiveBlank('n');
+        else if (activeBlank === 'n' && currentVal.length >= String(numerator).length) setActiveBlank('d');
+      }
+    }
+  };
+
+  const backspaceInput = () => {
+    if (showResult) return;
+
+    if (mode === 'm2i') {
+      if (activeStep === 'calc') {
+        setCalcInputs(prev => ({ ...prev, [activeBlank]: prev[activeBlank].slice(0, -1) }));
+      } else {
+        setFinalInput(prev => prev.slice(0, -1));
+      }
+    } else {
+      if (!divStepComplete) {
+        setDivInputs(prev => ({ ...prev, [activeBlank]: prev[activeBlank].slice(0, -1) }));
+      } else {
+        setFinalMixedInputs(prev => ({ ...prev, [activeBlank]: prev[activeBlank].slice(0, -1) }));
+      }
+    }
+  };
+
+  const checkStepOne = () => {
+    if (mode === 'm2i') {
+      const { v1, v2, n } = calcInputs;
+      const val1 = parseInt(v1);
+      const val2 = parseInt(v2);
+      const valN = parseInt(n);
+
+      const multiplicationValid = (val1 === denominator && val2 === whole) || (val1 === whole && val2 === denominator);
+      const numeratorValid = valN === numerator;
+
+      if (multiplicationValid && numeratorValid) {
+        setFeedback('correct');
+        setTimeout(() => { setFeedback(null); setActiveStep('final'); }, 600);
+      } else {
+        setFeedback('wrong');
+        setTimeout(() => setFeedback(null), 800);
+      }
+    } else {
+      const { q, sub, r } = divInputs;
+      const isCorrect = parseInt(q) === whole && 
+                        parseInt(sub) === (whole * denominator) && 
+                        parseInt(r) === numerator;
+      
+      if (isCorrect) {
+        setFeedback('correct');
+        setTimeout(() => { 
+          setFeedback(null); 
+          setDivStepComplete(true); 
+          setActiveBlank('w'); // Move focus to final mixed number inputs
+        }, 600);
+      } else {
+        setFeedback('wrong');
+        setTimeout(() => setFeedback(null), 800);
+      }
+    }
+  };
+
+  const checkFinal = () => {
+    if (mode === 'm2i') {
+      if (parseInt(finalInput) === totalParts) {
+        setFeedback('correct');
+        setShowResult(true);
+      } else {
+        setFeedback('wrong');
+        setTimeout(() => setFeedback(null), 800);
+      }
+    } else {
+      const { w, n, d } = finalMixedInputs;
+      const isCorrect = parseInt(w) === whole && 
+                        parseInt(n) === numerator && 
+                        parseInt(d) === denominator;
+      
+      if (isCorrect) {
+        setFeedback('correct');
+        setShowResult(true);
+      } else {
+        setFeedback('wrong');
+        setTimeout(() => setFeedback(null), 800);
+      }
+    }
+  };
+
+  const FractionCircle = ({ fillPercent, size = 100 }) => {
+    const radius = 40;
+    const circumference = 2 * Math.PI * radius;
+    const offset = circumference - (fillPercent / 100) * circumference;
+
+    return (
+      <div className="relative flex flex-col items-center transition-transform hover:scale-105">
+        <svg width={size} height={size} viewBox="0 0 100 100" className="transform -rotate-90 drop-shadow-md">
+          <circle cx="50" cy="50" r={radius} fill="white" stroke="#e2e8f0" strokeWidth="8" />
+          <circle
+            cx="50"
+            cy="50"
+            r={radius}
+            fill="transparent"
+            stroke={fillPercent === 100 ? "#be185d" : "#1d4ed8"}
+            strokeWidth="8"
+            strokeDasharray={circumference}
+            strokeDashoffset={offset}
+            strokeLinecap="round"
+            className="transition-all duration-500 ease-out"
+          />
+          {[...Array(denominator)].map((_, i) => (
+            <line key={i} x1="50" y1="50" x2={50 + radius * Math.cos((2 * Math.PI * i) / denominator)} y2={50 + radius * Math.sin((2 * Math.PI * i) / denominator)} stroke="#94a3b8" strokeWidth="1.5" />
+          ))}
+        </svg>
+        <div className="mt-2 px-3 py-1 bg-slate-800 rounded-full border border-slate-700 text-[10px] font-black text-white shadow-sm uppercase tracking-tighter">
+          {fillPercent === 100 ? "1 Whole" : `${Math.round((fillPercent/100)*denominator)}/${denominator}`}
+        </div>
+      </div>
+    );
+  };
+
+  const Blank = ({ id, value, label, size = "w-14", dark = true, disabled = false }) => (
+    <div onClick={() => !showResult && !disabled && setActiveBlank(id)} className={`relative ${disabled ? 'cursor-default' : 'cursor-pointer'} flex flex-col items-center`}>
+      <div className={`h-12 ${size} rounded-xl flex items-center justify-center text-2xl font-black transition-all border-4 
+        ${activeBlank === id && !showResult && !disabled
+          ? 'border-yellow-400 bg-white ring-4 ring-yellow-200 text-slate-900 shadow-lg scale-110 z-10' 
+          : dark ? 'border-slate-700 bg-slate-800 text-white' : 'border-slate-200 bg-slate-50 text-slate-900'}`}>
+        {value}
+      </div>
+      {label && <span className="text-[10px] font-black text-slate-400 mt-2 uppercase tracking-widest text-center">{label}</span>}
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen bg-slate-200 p-4 md:p-8 font-sans text-slate-900">
+      <div className="max-w-6xl mx-auto bg-white rounded-[2.5rem] shadow-2xl overflow-hidden border-[12px] border-slate-800">
+        
+        <div className="bg-slate-900 p-6 flex justify-between items-center border-b-8 border-yellow-400">
+          <div className="flex items-center gap-6">
+            <div>
+              <h1 className="text-3xl font-black uppercase tracking-tighter text-yellow-400 italic">Fraction Master</h1>
+              <p className="text-xs font-bold text-white opacity-80 uppercase tracking-widest">Interactive Classroom Aid</p>
+            </div>
+            <button 
+              onClick={() => setMode(mode === 'm2i' ? 'i2m' : 'm2i')}
+              className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-xl font-black text-sm hover:bg-blue-500 transition-all border-b-4 border-blue-800 active:border-b-0 translate-y-[-2px] active:translate-y-0"
+            >
+              <ArrowLeftRight size={18} />
+              {mode === 'm2i' ? 'To Improper → Mixed' : 'To Mixed → Improper'}
+            </button>
+          </div>
+          <div className="flex gap-2">
+             <button onClick={resetStep} title="Restart current step" className="p-3 bg-slate-700 rounded-2xl shadow-lg hover:bg-slate-600 active:scale-90 transition-all text-white border-b-4 border-slate-900">
+              <Eraser size={28} />
+            </button>
+            <button onClick={reset} title="Restart problem" className="p-3 bg-yellow-400 rounded-2xl shadow-lg hover:bg-yellow-300 active:scale-90 transition-all text-slate-900 border-b-4 border-yellow-600">
+              <RotateCcw size={28} />
+            </button>
+          </div>
+        </div>
+
+        <div className="p-6 md:p-10 grid grid-cols-1 lg:grid-cols-12 gap-10">
+          
+          <div className="lg:col-span-7 space-y-6">
+            <div className="bg-slate-900 rounded-[2rem] p-6 text-white shadow-xl border-b-8 border-blue-600">
+              <h2 className="text-lg font-black mb-4 flex items-center gap-2 text-blue-400 uppercase">
+                {mode === 'm2i' ? '1. Set the Mixed Number' : '1. Set the Improper Fraction'}
+              </h2>
+              <div className="flex items-center justify-around bg-slate-800 rounded-2xl p-6">
+                {mode === 'm2i' ? (
+                  <>
+                    <div className="flex flex-col items-center">
+                      <button onClick={() => setWhole(Math.max(0, whole + 1))} className="bg-slate-700 p-2 rounded-lg mb-2 text-blue-400"><ChevronUp /></button>
+                      <div className="text-7xl font-black text-white">{whole}</div>
+                      <button onClick={() => setWhole(Math.max(0, whole - 1))} className="bg-slate-700 p-2 rounded-lg mt-2 text-blue-400"><ChevronDown /></button>
+                    </div>
+                    <div className="flex flex-col items-center px-4">
+                      <button onClick={() => setNumerator(Math.max(0, numerator + 1))} className="bg-slate-700 p-2 rounded-lg mb-2 text-blue-400"><ChevronUp /></button>
+                      <div className="text-5xl font-black border-b-4 border-white pb-1 w-16 text-center">{numerator}</div>
+                      <div className="text-5xl font-black pt-1 w-16 text-center">{denominator}</div>
+                      <button onClick={() => setNumerator(Math.max(0, numerator - 1))} className="bg-slate-700 p-2 rounded-lg mt-2 text-blue-400"><ChevronDown /></button>
+                    </div>
+                  </>
+                ) : (
+                  <div className="flex items-center gap-8">
+                    <div className="flex flex-col items-center">
+                      <button onClick={() => {
+                        const nextNum = totalParts + 1;
+                        setWhole(Math.floor(nextNum / denominator));
+                        setNumerator(nextNum % denominator);
+                      }} className="bg-slate-700 p-2 rounded-lg mb-2 text-blue-400"><ChevronUp /></button>
+                      <div className="text-7xl font-black text-white border-b-4 border-white pb-1 w-24 text-center">{totalParts}</div>
+                      <div className="text-7xl font-black pt-1 w-24 text-center">{denominator}</div>
+                      <button onClick={() => {
+                        const nextNum = Math.max(denominator + 1, totalParts - 1);
+                        setWhole(Math.floor(nextNum / denominator));
+                        setNumerator(nextNum % denominator);
+                      }} className="bg-slate-700 p-2 rounded-lg mt-2 text-blue-400"><ChevronDown /></button>
+                    </div>
+                  </div>
+                )}
+                <div className="bg-slate-700 p-4 rounded-2xl text-center border-2 border-slate-600">
+                   <span className="text-[10px] font-black text-blue-300 uppercase block mb-1 tracking-tighter">Slices</span>
+                   <button onClick={() => setDenominator(Math.min(12, denominator + 1))} className="text-white"><ChevronUp /></button>
+                   <div className="text-3xl font-black text-yellow-400">{denominator}</div>
+                   <button onClick={() => setDenominator(Math.max(2, denominator - 1))} className="text-white"><ChevronDown /></button>
+                </div>
+              </div>
+            </div>
+
+            <div className="bg-white border-4 border-slate-200 rounded-[2rem] p-8 min-h-[280px] flex flex-col justify-center shadow-inner">
+              <h2 className="text-slate-500 font-black text-xs uppercase mb-8 text-center tracking-widest bg-slate-100 py-1 rounded-full">Visual Circle Representation</h2>
+              <div className="flex flex-wrap items-center justify-center gap-8">
+                {[...Array(whole)].map((_, i) => <FractionCircle key={i} fillPercent={100} />)}
+                {numerator > 0 && <FractionCircle fillPercent={(numerator / denominator) * 100} />}
+              </div>
+            </div>
+          </div>
+
+          <div className="lg:col-span-5 flex flex-col gap-6">
+            <div className={`p-8 rounded-[2.5rem] transition-all duration-300 border-8 shadow-2xl ${feedback === 'correct' ? 'bg-green-600 border-green-400' : feedback === 'wrong' ? 'bg-red-600 border-red-400' : 'bg-slate-900 border-slate-700'}`}>
+              {mode === 'm2i' ? (
+                <>
+                  <div className={`transition-all ${activeStep === 'calc' ? 'opacity-100' : 'opacity-20 pointer-events-none'}`}>
+                    <h3 className="text-yellow-400 text-sm font-black uppercase mb-6 text-center tracking-widest underline underline-offset-8">Step 1: The Formula</h3>
+                    <div className="flex items-center justify-center gap-3 text-white font-black text-3xl">
+                       <span className="text-slate-400">(</span>
+                       <Blank id="v1" value={calcInputs.v1} label="Val 1" />
+                       <span className="text-yellow-400">×</span>
+                       <Blank id="v2" value={calcInputs.v2} label="Val 2" />
+                       <span className="text-slate-400">) +</span>
+                       <Blank id="n" value={calcInputs.n} label="Num" />
+                    </div>
+                    {activeStep === 'calc' && (
+                      <button onClick={checkStepOne} className="w-full mt-8 py-4 bg-yellow-400 text-slate-900 font-black rounded-2xl hover:bg-yellow-300 shadow-xl flex items-center justify-center gap-3 text-lg uppercase tracking-tighter">Validate Process <ArrowRight size={22} /></button>
+                    )}
+                  </div>
+                  <div className={`mt-8 transition-all ${activeStep === 'final' ? 'opacity-100 scale-105' : 'opacity-20 pointer-events-none grayscale'}`}>
+                    <h3 className="text-white text-sm font-black uppercase mb-6 text-center tracking-widest">Step 2: Improper Fraction</h3>
+                    <div className="flex flex-col items-center">
+                       <div className={`w-24 h-24 rounded-2xl flex items-center justify-center text-5xl font-black transition-all shadow-2xl border-4 ${showResult ? 'bg-green-400 text-slate-900 border-green-200' : 'bg-white text-slate-900 border-slate-400'}`}>
+                          {finalInput || (showResult ? totalParts : "?")}
+                       </div>
+                       <div className="w-24 h-3 bg-slate-600 my-3 rounded-full" />
+                       <div className="text-4xl font-black text-slate-400">{denominator}</div>
+                       {activeStep === 'final' && !showResult && <button onClick={checkFinal} className="w-full mt-6 py-4 bg-green-400 text-slate-900 font-black rounded-2xl hover:bg-green-300 shadow-xl uppercase tracking-widest">Finish</button>}
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <div className="flex flex-col items-center">
+                  <h3 className="text-yellow-400 text-sm font-black uppercase mb-6 text-center tracking-widest underline underline-offset-8">Step 1: Column Division</h3>
+                  
+                  <div className={`relative font-mono mb-8 scale-110 transition-opacity ${divStepComplete ? 'opacity-40' : 'opacity-100'}`}>
+                    <div className="flex items-end gap-2 pr-10">
+                      <div className="text-2xl font-black text-slate-500 mb-2">{denominator}</div>
+                      <div className="relative border-l-4 border-t-4 border-white rounded-tl-2xl pt-2 pl-4 pb-2 pr-4 text-4xl font-black text-white">
+                        {totalParts}
+                        <div className="absolute -top-14 left-4">
+                           <Blank id="q" value={divInputs.q} label="Q" size="w-12" disabled={divStepComplete} />
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex flex-col items-end pr-10 mt-2">
+                       <div className="flex items-center gap-2">
+                         <span className="text-slate-500 text-xl font-bold">−</span>
+                         <Blank id="sub" value={divInputs.sub} size="w-20" disabled={divStepComplete} />
+                       </div>
+                       <div className="w-32 h-1 bg-white mt-2 mb-2" />
+                       <div className="pr-4">
+                        <Blank id="r" value={divInputs.r} label="R" size="w-12" disabled={divStepComplete} />
+                       </div>
+                    </div>
+                  </div>
+
+                  {!divStepComplete ? (
+                    <button onClick={checkStepOne} className="w-full py-4 bg-yellow-400 text-slate-900 font-black rounded-2xl hover:bg-yellow-300 shadow-xl flex items-center justify-center gap-3 text-lg uppercase tracking-tighter">Check Division</button>
+                  ) : (
+                    <div className={`w-full mt-4 p-6 rounded-[2rem] border-4 transition-all ${showResult ? 'bg-green-500 border-green-300' : 'bg-slate-800 border-slate-600 shadow-inner'}`}>
+                      <h3 className="text-white text-xs font-black uppercase mb-6 text-center tracking-[0.2em] opacity-80">Final Step: Write the Mixed Number</h3>
+                      
+                      <div className="flex items-center justify-center gap-6">
+                        <Blank id="w" value={finalMixedInputs.w} label="Whole" size="w-16" dark={false} />
+                        <div className="flex flex-col items-center">
+                          <Blank id="n" value={finalMixedInputs.n} label="Numerator" size="w-16" dark={false} />
+                          <div className="w-16 h-1.5 bg-slate-400 my-2 rounded-full" />
+                          <Blank id="d" value={finalMixedInputs.d} label="Denominator" size="w-16" dark={false} />
+                        </div>
+                      </div>
+
+                      {!showResult && (
+                        <button 
+                          onClick={checkFinal} 
+                          className="w-full mt-8 py-4 bg-green-400 text-slate-900 font-black rounded-2xl hover:bg-green-300 shadow-xl flex items-center justify-center gap-2 uppercase tracking-widest"
+                        >
+                          Check Answer <CheckCircle2 size={20} />
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="bg-slate-900 rounded-[2rem] border-4 border-slate-700 p-5 shadow-2xl">
+               <div className="grid grid-cols-3 gap-3">
+                  {[1, 2, 3, 4, 5, 6, 7, 8, 9].map(num => (
+                    <button key={num} onClick={() => handleNumberPress(num)} className="h-16 bg-slate-800 hover:bg-slate-700 text-white text-3xl font-black rounded-2xl border-b-8 border-slate-950 active:border-b-0 active:translate-y-2 transition-all">{num}</button>
+                  ))}
+                  <button onClick={backspaceInput} className="h-16 bg-red-900/40 text-red-400 font-black rounded-2xl border-b-8 border-red-950 text-sm uppercase tracking-tighter flex items-center justify-center gap-1">
+                    Delete
+                  </button>
+                  <button onClick={() => handleNumberPress(0)} className="h-16 bg-slate-800 text-white text-3xl font-black rounded-2xl border-b-8 border-slate-950">0</button>
+                  <button onClick={resetStep} className="h-16 bg-blue-900/40 text-blue-400 font-black rounded-2xl border-b-8 border-blue-950 text-xs uppercase tracking-tighter flex items-center justify-center">
+                    Restart Step
+                  </button>
+               </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default App;
